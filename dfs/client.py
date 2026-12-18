@@ -8,7 +8,6 @@ each chunk; a read fetches chunk 0..n-1 from the first live replica.
 from __future__ import annotations
 
 import asyncio
-import os
 
 from .protocol import (
     CHUNK_SIZE,
@@ -16,7 +15,6 @@ from .protocol import (
     OP_GET_LAYOUT,
     OP_LIST,
     OP_PUT_BEGIN,
-    OP_PUT_COMPLETE,
     OP_STATS,
     ProtocolError,
     decode_payload,
