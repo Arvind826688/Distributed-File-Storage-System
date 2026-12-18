@@ -18,6 +18,7 @@ import os
 from .protocol import (
     MAX_LINE,
     OP_DELETE_CHUNK,
+    OP_CHUNK_STATS,
     OP_FETCH,
     OP_PING,
     OP_STORE,
@@ -249,6 +250,8 @@ class DataNode:
                 return self.delete_chunk(request.get("file_id"), request.get("index", -1))
             if op == OP_PING:
                 return {"ok": True, "node_id": self.node_id}
+            if op == OP_CHUNK_STATS:
+                return self.chunk_stats()
             if op is None:
                 raise ProtocolError("missing op")
             raise ProtocolError(f"unknown datanode op: {op!r}")
