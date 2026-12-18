@@ -93,8 +93,14 @@ def test_put_begin_ex_rejects_bad_replication(nn):
         nn.put_begin_ex("f", 10, 1, replication="two")  # type: ignore[arg-type]
 
 
-def test_put_begin_ex_requires_enough_live_nodes(nn):
+def test_put_begin_ex_clamps_to_live_cluster_count(nn):
+    """Over-asking is clamped to the live cluster size (HDFS-like)."""
     _register(nn, 3)
+    # Expire all but dn-0.
+    for node in nn._datanodes.values():
+        node.last_heartbeat -= 999
+    nn._datanodes["dn-0"].last_heartbeat = time.time()
+
     response = nn.dispatch(
         {
             "op": "put_begin_ex",
@@ -105,15 +111,18 @@ def test_put_begin_ex_requires_enough_live_nodes(nn):
         }
     )
     assert response["ok"] is True
+    assert len(response["layout"][0]["replicas"]) == 1
 
-    # Expire all but one node, then a factor-3 put must fail.
+
+def test_put_begin_ex_fails_with_no_live_nodes(nn):
+    _register(nn, 3)
     for node in nn._datanodes.values():
         node.last_heartbeat -= 999
-    nn._datanodes["dn-0"].last_heartbeat = time.time()
+
     response = nn.dispatch(
         {
             "op": "put_begin_ex",
-            "filename": "g",
+            "filename": "f",
             "size": 10,
             "chunk_count": 1,
             "replication": 3,
