@@ -17,7 +17,6 @@ from .protocol import (
     OP_FILE_EXISTS,
     OP_GET_LAYOUT,
     OP_LIST,
-    OP_PUT_BEGIN,
     OP_STATS,
     ProtocolError,
     decode_payload,
