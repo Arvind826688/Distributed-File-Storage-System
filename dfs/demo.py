@@ -6,6 +6,7 @@ shuts everything down.
 
 Usage:
     python -m dfs.demo
+    dfs-demo            (console script installed with the package)
 """
 
 from __future__ import annotations
@@ -84,5 +85,10 @@ async def run_demo() -> None:
         shutil.rmtree(STORAGE_PARENT, ignore_errors=True)
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Console-script entry point (see ``[project.scripts]`` in pyproject)."""
     asyncio.run(run_demo())
+
+
+if __name__ == "__main__":
+    main()
