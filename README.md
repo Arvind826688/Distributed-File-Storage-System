@@ -28,6 +28,11 @@ flowchart LR
 - **Write path** — client asks the NameNode for a file id and a chunk→replica
   layout (round-robin across live DataNodes), then streams each chunk to every
   replica. A failed put rolls back the namespace entry.
+- **Per-write replication** — pass `replication=N` to `write_file` to override
+  the cluster default for that file (clamped to the number of live DataNodes).
+- **Read repair** — when a read has to fail over to a non-first replica, the
+  client re-stores the chunk on the remaining replicas so lost copies heal
+  automatically on the next read.
 - **Read path** — client gets the layout, then fetches each chunk from the
   first reachable replica, transparently failing over when a DataNode is down.
 - **Heartbeats** — every DataNode registers and heartbeats to the NameNode;
@@ -38,9 +43,12 @@ flowchart LR
 | Feature | Status |
 |---|---|
 | Chunked writes with configurable replication factor | Available |
+| Per-write replication factor override | Available |
 | Read with automatic replica failover | Available |
+| Read repair of lost replicas | Available |
 | NameNode namespace persistence across restarts | Available |
 | DataNode liveness via registration + heartbeats | Available |
+| `file_exists` check and per-DataNode chunk stats | Available |
 | Atomic chunk writes (temp file + rename) | Available |
 | Path-traversal-safe chunk naming | Available |
 | End-to-end demo: 3-node cluster on localhost | Available |
@@ -50,7 +58,7 @@ flowchart LR
 Requires Python 3.10+.
 
 ```bash
-# run a live 3-datanode cluster demo on localhost
+# run a live 3-datanode cluster demo on localhost (or: dfs-demo)
 python -m dfs.demo
 ```
 
@@ -86,7 +94,13 @@ async def main():
     await dn.start()
 
     client = DFSClient()
+
+    # default (cluster) replication ...
     await client.write_file("hello.txt", b"Hello, DFS!")
+    # ... or a per-write replication factor
+    await client.write_file("critical.bin", b"keep this safe", replication=3)
+
+    assert await client.file_exists("hello.txt")
     data = await client.read_file("hello.txt")
     print(data)  # b"Hello, DFS!"
 
@@ -104,8 +118,8 @@ inside the JSON. Requests are `{"op": ..., ...}`; responses are
 
 | Endpoint | Operations |
 |---|---|
-| NameNode | `put_begin`, `put_complete`, `get_layout`, `list_files`, `delete_file`, `stats`, `register_datanode`, `heartbeat` |
-| DataNode | `store_chunk`, `fetch_chunk`, `delete_chunk`, `ping` |
+| NameNode | `put_begin`, `put_begin_ex`, `put_complete`, `get_layout`, `list_files`, `file_exists`, `delete_file`, `stats`, `register_datanode`, `heartbeat` |
+| DataNode | `store_chunk`, `fetch_chunk`, `delete_chunk`, `chunk_stats`, `ping` |
 
 ## Architecture
 
