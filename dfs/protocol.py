@@ -25,12 +25,14 @@ OP_GET_LAYOUT = "get_layout"
 OP_LIST = "list_files"
 OP_DELETE = "delete_file"
 OP_STATS = "stats"
+OP_FILE_EXISTS = "file_exists"
 
 # DataNode operations
 OP_STORE = "store_chunk"
 OP_FETCH = "fetch_chunk"
 OP_DELETE_CHUNK = "delete_chunk"
 OP_PING = "ping"
+OP_CHUNK_STATS = "chunk_stats"
 
 MAX_LINE = 16 * 1024 * 1024  # 16 MiB guard against runaway lines.
 
