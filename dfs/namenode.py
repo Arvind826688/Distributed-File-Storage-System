@@ -246,7 +246,7 @@ class NameNode:
             )
 
         file_id = uuid.uuid4().hex[:16]
-        layout = self._place_chunks(chunk_count, live, effective)
+        layout = self._place_chunks_with_factor(chunk_count, live, effective)
 
         chunk_ids = []
         layout_records = []
