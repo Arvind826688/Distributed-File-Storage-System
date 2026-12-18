@@ -20,6 +20,7 @@ import uuid
 from .protocol import (
     MAX_LINE,
     OP_DELETE,
+    OP_FILE_EXISTS,
     OP_GET_LAYOUT,
     OP_LIST,
     OP_PUT_BEGIN,
@@ -219,6 +220,56 @@ class NameNode:
 
         return {"ok": True, "file_id": file_id, "layout": layout_records}
 
+    def put_begin_ex(
+        self, filename: str, size: int, chunk_count: int, replication: int = 0
+    ) -> dict:
+        """Like :meth:`put_begin` but with an optional per-write replication.
+
+        ``replication`` of 0 (the default) means "use the NameNode default".
+        The requested factor is clamped to the number of live DataNodes so a
+        small cluster never fails only because the requested factor is high.
+        """
+        if not isinstance(replication, int) or replication < 0:
+            raise DFSRequestError("replication must be a non-negative integer")
+
+        live = self.live_datanodes()
+        effective = self.replication if replication == 0 else replication
+        effective = max(1, min(effective, max(len(live), 1)))
+
+        if not filename or not isinstance(filename, str):
+            raise DFSRequestError("filename must be a non-empty string")
+        if size < 0 or chunk_count < 1:
+            raise DFSRequestError("size must be >= 0 and chunk_count >= 1")
+        if len(live) < effective:
+            raise DFSRequestError(
+                f"need {effective} live datanodes, have {len(live)}"
+            )
+
+        file_id = uuid.uuid4().hex[:16]
+        layout = self._place_chunks(chunk_count, live, effective)
+
+        chunk_ids = []
+        layout_records = []
+        for chunk, nodes in layout:
+            cid = f"{file_id}:{chunk}"
+            self._block_map[cid] = nodes
+            chunk_ids.append(cid)
+            layout_records.append(
+                {
+                    "chunk_index": chunk,
+                    "chunk_id": cid,
+                    "replicas": [n.address for n in nodes],
+                }
+            )
+
+        self._files[filename] = {
+            "file_id": file_id,
+            "size": size,
+            "chunks": chunk_ids,
+        }
+
+        return {"ok": True, "file_id": file_id, "layout": layout_records}
+
     def _place_chunks(self, chunk_count: int, live: list) -> list:
         """Round-robin placement with deterministic ordering.
 
@@ -226,10 +277,16 @@ class NameNode:
         and wraps, spreading load evenly while keeping every chunk on
         ``replication`` distinct nodes.
         """
+        return self._place_chunks_with_factor(chunk_count, live, self.replication)
+
+    def _place_chunks_with_factor(
+        self, chunk_count: int, live: list, replication: int
+    ) -> list:
+        """Round-robin placement with an explicit replication factor."""
         layout = []
         for index in range(chunk_count):
             nodes = []
-            for offset in range(min(self.replication, len(live))):
+            for offset in range(min(replication, len(live))):
                 nodes.append(live[(index + offset) % len(live)])
             layout.append((index, nodes))
         return layout
@@ -276,6 +333,19 @@ class NameNode:
         ]
         return {"ok": True, "files": files}
 
+    def file_exists(self, filename: str) -> dict:
+        """Return whether *filename* is present in the namespace."""
+        entry = self._files.get(filename)
+        if entry is None:
+            return {"ok": True, "file": filename, "exists": False}
+        return {
+            "ok": True,
+            "file": filename,
+            "exists": True,
+            "size": entry["size"],
+            "chunks": len(entry["chunks"]),
+        }
+
     def delete_file(self, filename: str) -> dict:
         entry = self._files.pop(filename, None)
         if entry is None:
@@ -320,12 +390,20 @@ class NameNode:
                     request.get("filename"), request.get("size", 0),
                     request.get("chunk_count", 1),
                 )
+            if op == "put_begin_ex":
+                return self.put_begin_ex(
+                    request.get("filename"), request.get("size", 0),
+                    request.get("chunk_count", 1),
+                    request.get("replication", 0),
+                )
             if op == OP_PUT_COMPLETE:
                 return self.put_complete(request.get("filename"))
             if op == OP_GET_LAYOUT:
                 return self.get_layout(request.get("filename"))
             if op == OP_LIST:
                 return self.list_files()
+            if op == OP_FILE_EXISTS:
+                return self.file_exists(request.get("filename"))
             if op == OP_DELETE:
                 return self.delete_file(request.get("filename"))
             if op == OP_STATS:
