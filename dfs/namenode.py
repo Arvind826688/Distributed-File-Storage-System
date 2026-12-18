@@ -18,6 +18,7 @@ import time
 import uuid
 
 from .protocol import (
+    MAX_LINE,
     OP_DELETE,
     OP_GET_LAYOUT,
     OP_LIST,
@@ -94,7 +95,7 @@ class NameNode:
     async def start(self) -> None:
         self._load_metadata()
         self._server = await asyncio.start_server(
-            self._handle_client, self.host, self.port
+            self._handle_client, self.host, self.port, limit=MAX_LINE
         )
 
     async def serve_forever(self) -> None:

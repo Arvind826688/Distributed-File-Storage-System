@@ -16,6 +16,7 @@ import asyncio
 import os
 
 from .protocol import (
+    MAX_LINE,
     OP_DELETE_CHUNK,
     OP_FETCH,
     OP_PING,
@@ -65,7 +66,7 @@ class DataNode:
 
     async def start(self) -> None:
         self._server = await asyncio.start_server(
-            self._handle_client, self.host, self.port
+            self._handle_client, self.host, self.port, limit=MAX_LINE
         )
         # Resolve the actual bound address so ephemeral ports (port=0) are
         # advertised correctly when registering with the NameNode.
@@ -107,7 +108,7 @@ class DataNode:
         """Register with the NameNode. Returns True on success."""
         try:
             reader, writer = await asyncio.open_connection(
-                self.namenode_host, self.namenode_port
+                self.namenode_host, self.namenode_port, limit=MAX_LINE
             )
         except OSError:
             return False
@@ -150,7 +151,7 @@ class DataNode:
     async def _send_heartbeat(self) -> None:
         try:
             reader, writer = await asyncio.open_connection(
-                self.namenode_host, self.namenode_port
+                self.namenode_host, self.namenode_port, limit=MAX_LINE
             )
         except OSError:
             self._registered.clear()

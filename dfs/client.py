@@ -11,6 +11,7 @@ import asyncio
 
 from .protocol import (
     CHUNK_SIZE,
+    MAX_LINE,
     OP_DELETE,
     OP_GET_LAYOUT,
     OP_LIST,
@@ -39,7 +40,9 @@ class DFSClient:
     async def _rpc(self, host: str, port: int, request: dict) -> dict:
         """Send one request, read one response. Connection is per-call."""
         try:
-            reader, writer = await asyncio.open_connection(host, port)
+            reader, writer = await asyncio.open_connection(
+                host, port, limit=MAX_LINE
+            )
         except OSError as exc:
             raise ProtocolError(f"cannot connect to {host}:{port}: {exc}") from exc
 
