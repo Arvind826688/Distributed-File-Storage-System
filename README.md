@@ -1,5 +1,7 @@
 # Distributed File Storage System
 
+[![CI](https://github.com/Arvind826688/Distributed-File-Storage-System/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arvind826688/Distributed-File-Storage-System/actions/workflows/ci.yml)
+
 A compact, readable distributed file storage system built on Python's `asyncio` —
 a mini-HDFS you can actually run on your laptop. One **NameNode** manages the
 namespace and block placement; any number of **DataNodes** store replicated
