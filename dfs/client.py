@@ -181,9 +181,8 @@ class DFSClient:
         # Best-effort cleanup of the chunks on their replicas.
         for orphan in response.get("orphan_chunks", []):
             host, port = self._parse_address(orphan["node"])
-            file_id, index = orphan["chunk_id"].rpartition(":")[0], int(
-                orphan["chunk_id"].rpartition(":")[2]
-            )
+            file_id, _, index_text = orphan["chunk_id"].rpartition(":")
+            index = int(index_text)
             try:
                 await self._rpc(
                     host, port, {"op": "delete_chunk", "file_id": file_id, "index": index}

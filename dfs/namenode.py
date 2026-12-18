@@ -196,26 +196,27 @@ class NameNode:
         file_id = uuid.uuid4().hex[:16]
         layout = self._place_chunks(chunk_count, live)
 
+        chunk_ids = []
+        layout_records = []
+        for chunk, nodes in layout:
+            cid = f"{file_id}:{chunk}"
+            self._block_map[cid] = nodes
+            chunk_ids.append(cid)
+            layout_records.append(
+                {
+                    "chunk_index": chunk,
+                    "chunk_id": cid,
+                    "replicas": [n.address for n in nodes],
+                }
+            )
+
         self._files[filename] = {
             "file_id": file_id,
             "size": size,
-            "chunks": [c for _, c in layout],
+            "chunks": chunk_ids,
         }
-        for chunk, nodes in layout:
-            self._block_map[f"{file_id}:{chunk}"] = nodes
 
-        return {
-            "ok": True,
-            "file_id": file_id,
-            "layout": [
-                {
-                    "chunk_index": chunk,
-                    "chunk_id": f"{file_id}:{chunk}",
-                    "replicas": [n.address for n in nodes],
-                }
-                for chunk, nodes in layout
-            ],
-        }
+        return {"ok": True, "file_id": file_id, "layout": layout_records}
 
     def _place_chunks(self, chunk_count: int, live: list) -> list:
         """Round-robin placement with deterministic ordering.
@@ -328,6 +329,13 @@ class NameNode:
                 return self.delete_file(request.get("filename"))
             if op == OP_STATS:
                 return self.stats()
+            if op == "register_datanode":
+                return self.register_datanode(
+                    request.get("node_id"), request.get("host", "127.0.0.1"),
+                    request.get("port", 0), request.get("capacity", 0),
+                )
+            if op == "heartbeat":
+                return self.heartbeat(request.get("node_id"))
             raise ProtocolError(f"unknown namenode op: {op!r}")
         except DFSRequestError as exc:
             return {"ok": False, "error": str(exc)}

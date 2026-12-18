@@ -229,9 +229,12 @@ class DataNode:
         op = request.get("op")
         try:
             if op == OP_STORE:
+                try:
+                    data = decode_payload(request.get("data"))
+                except ProtocolError as exc:
+                    raise DFSRequestError(str(exc))
                 return self.store_chunk(
-                    request.get("file_id"), request.get("index", -1),
-                    decode_payload(request.get("data")),
+                    request.get("file_id"), request.get("index", -1), data
                 )
             if op == OP_FETCH:
                 return self.fetch_chunk(request.get("file_id"), request.get("index", -1))
@@ -239,8 +242,10 @@ class DataNode:
                 return self.delete_chunk(request.get("file_id"), request.get("index", -1))
             if op == OP_PING:
                 return {"ok": True, "node_id": self.node_id}
+            if op is None:
+                raise ProtocolError("missing op")
             raise ProtocolError(f"unknown datanode op: {op!r}")
-        except (DFSRequestError, ProtocolError) as exc:
+        except DFSRequestError as exc:
             return {"ok": False, "error": str(exc)}
 
     # ------------------------------------------------------------------

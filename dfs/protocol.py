@@ -110,6 +110,13 @@ def decode_payload(text: str) -> bytes:
 
 def chunk_path(storage_dir: str, name: str) -> str:
     """Safe join of storage dir and chunk name (blocks traversal)."""
-    if os.path.sep in name or (os.path.altsep and os.path.altsep in name):
+    if (
+        not name
+        or name in (".", "..")
+        or os.path.sep in name
+        or "/" in name
+        or "\\" in name
+        or (os.path.altsep and os.path.altsep in name)
+    ):
         raise ProtocolError(f"illegal chunk name: {name!r}")
     return os.path.join(storage_dir, name)
