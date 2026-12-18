@@ -29,8 +29,12 @@ def test_rejects_invalid_replication():
 
 def test_put_begin_requires_enough_datanodes(nn):
     _register(nn, 1)
-    with pytest.raises(DFSRequestError):
-        nn.dispatch({"op": "put_begin", "filename": "f", "size": 10, "chunk_count": 1})
+    nn._datanodes["dn-0"].last_heartbeat -= 999  # force stale
+    response = nn.dispatch(
+        {"op": "put_begin", "filename": "f", "size": 10, "chunk_count": 1}
+    )
+    assert response["ok"] is False
+    assert "live datanodes" in response["error"]
 
 
 def test_put_begin_allocates_layout(nn):
@@ -134,6 +138,29 @@ def test_stale_datanode_expires(nn):
 def test_dispatch_returns_error_dict_not_exception(nn):
     _register(nn, 1)
     response = nn.dispatch({"op": "get_layout", "filename": "missing"})
+    assert response["ok"] is False
+    assert "error" in response
+
+
+def test_register_via_dispatch(nn):
+    response = nn.dispatch(
+        {"op": "register_datanode", "node_id": "dn-x", "host": "127.0.0.1", "port": 7199}
+    )
+    assert response["ok"] is True
+    assert response["node_id"] == "dn-x"
+    assert nn.stats()["datanodes_total"] == 1
+
+
+def test_heartbeat_via_dispatch_updates_liveness(nn):
+    nn.register_datanode("dn-h", "127.0.0.1", 7200)
+    nn._datanodes["dn-h"].last_heartbeat -= 999
+    response = nn.dispatch({"op": "heartbeat", "node_id": "dn-h"})
+    assert response["ok"] is True
+    assert len(nn.live_datanodes()) == 1
+
+
+def test_heartbeat_unknown_node_is_semantic_error(nn):
+    response = nn.dispatch({"op": "heartbeat", "node_id": "ghost"})
     assert response["ok"] is False
     assert "error" in response
 

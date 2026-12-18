@@ -67,6 +67,12 @@ class DataNode:
         self._server = await asyncio.start_server(
             self._handle_client, self.host, self.port
         )
+        # Resolve the actual bound address so ephemeral ports (port=0) are
+        # advertised correctly when registering with the NameNode.
+        sock_host, sock_port = self._server.sockets[0].getsockname()[:2]
+        self.port = sock_port
+        if self.host in ("0.0.0.0", "::", ""):
+            self.host = "127.0.0.1"
         self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
 
     async def serve_forever(self) -> None:
